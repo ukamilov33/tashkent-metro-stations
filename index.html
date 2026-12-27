@@ -1366,6 +1366,8 @@ init();
 (function(){
 "use strict";
 var sb=document.getElementById("snowBtn");if(!sb)return;
+/* qora kvadrat o'rniga har doim qor belgisi: yoniq - oq tugma, o'chiq - shaffof */
+new MutationObserver(function(){var t=sb.textContent;if(t.indexOf("\u23f9")>-1)sb.textContent=t.replace("\u23f9","\u2744")}).observe(sb,{childList:true});
 var SEL="header,#langBtns button,#themeBtn,#snowBtn,.vtabs button,.tabs button,#q,#map,.route,.facts>div,.move,.bintro,.stat,.fact,.contact,section.line summary";
 var held=null,gx=0,gy=0;
 var on=false,cv,x,W,H,last=0,piles=new Map(),balls=[],lumps=[],timer=0;
