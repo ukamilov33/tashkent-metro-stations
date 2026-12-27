@@ -1359,6 +1359,7 @@ init();
 </script>
 <!-- QISH EFFEKTI: shu blokning hammasini </body> dan oldin qo'ying -->
 <style>
+.wPile{pointer-events:none;z-index:8999}
 #wCv{position:fixed;left:0;top:0;pointer-events:none;z-index:8999}
 </style>
 <script>
@@ -1484,20 +1485,34 @@ function penguinMan(){
  if(pg.mode==="lift"){var p=pg.t,t=y-SIZE[pg.built]*(pg.built?.7:0);snowball({x:pg.x+(W-45-pg.x)*p,y:(H-6-pg.r)+(t-(H-6-pg.r))*p-Math.sin(p*Math.PI)*40,r:pg.r,a:0})}
 }
 function resize(){var d=window.devicePixelRatio||1;W=document.documentElement.clientWidth;H=window.innerHeight;cv.width=W*d;cv.height=H*d;cv.style.width=W+"px";cv.style.height=H+"px";x.setTransform(d,0,0,d,0,0)}
+var caps=new Map(),els=[],listAge=9,drawAge=9;
+function drawPiles(dt){
+ listAge+=dt;drawAge+=dt;
+ if(listAge>.4){listAge=0;els=Array.prototype.slice.call(document.querySelectorAll(SEL));
+  caps.forEach(function(c,el){if(els.indexOf(el)<0){c.remove();caps.delete(el);piles.delete(el)}})}
+ var full=drawAge>.1,step=drawAge;if(full)drawAge=0;
+ els.forEach(function(el){
+  var sticky=!!el.closest(".tools");if(!full&&!sticky)return;
+  var r=el.getBoundingClientRect(),c=caps.get(el),shown=r.width&&r.bottom>-H&&r.top<H*2&&(!sticky||r.top>-5);
+  if(!shown){if(c)c.style.display="none";return}
+  if(!c){c=document.createElement("canvas");c.className="wPile";c.setAttribute("aria-hidden","true");document.body.appendChild(c);caps.set(el,c)}
+  var d=window.devicePixelRatio||1,w=Math.round(r.width);
+  if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(16*d);c.style.width=w+"px";c.style.height="16px"}
+  c.style.display="block";c.style.position=sticky?"fixed":"absolute";
+  c.style.left=r.left+(sticky?0:window.scrollX)+"px";c.style.top=r.top-12+(sticky?0:window.scrollY)+"px";
+  var p=pile(el),n=Math.ceil(w/6),i,h=[],g=c.getContext("2d");
+  if(full)for(i=0;i<n;i++)p[i]=Math.min(9,(p[i]||0)+Math.random()*step*.8);
+  for(i=0;i<n;i++)h[i]=((p[i-1]||p[i]||0)+2*(p[i]||0)+(i<n-1?p[i+1]||0:p[i]||0))/4*Math.min(1,(i+.5)/3,(n-i-.5)/3);
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,16);g.beginPath();g.moveTo(2,14);
+  for(i=0;i<n;i++)g.lineTo(Math.min(i*6+3,w-2),13-Math.max(0,h[i]));
+  g.lineTo(w-2,14);g.closePath();g.fillStyle="#fff";g.fill();g.strokeStyle="#a9bde6";g.lineWidth=1;g.stroke();
+ });
+}
 function frame(now){
  if(!on)return;
  var dt=Math.min((now-last)/1000,.05);last=now;
  x.clearRect(0,0,W,H);
- var v=visible();
- v.forEach(function(t){
-  var r=t[1],p=pile(t[0]),n=Math.ceil(r.width/6),i,h=[];
-  for(i=0;i<n;i++)p[i]=Math.min(9,(p[i]||0)+Math.random()*dt*.8);
-  for(i=0;i<n;i++)h[i]=((p[i-1]||p[i])+2*p[i]+(i<n-1?p[i+1]||0:p[i]))/4*Math.min(1,(i+.5)/3,(n-i-.5)/3);
-  x.beginPath();x.moveTo(r.left+2,r.top+2);
-  for(i=0;i<n;i++)x.lineTo(r.left+Math.min(i*6+3,r.width-2),r.top+1-Math.max(0,h[i]));
-  x.lineTo(r.right-2,r.top+2);x.closePath();
-  x.fillStyle="#fff";x.fill();x.strokeStyle="#a9bde6";x.lineWidth=1;x.stroke();
- });
+ drawPiles(dt);
  penguinStep(dt);
  for(var i=balls.length-1;i>=0;i--){
   var b=balls[i];b.p+=dt/.8;
@@ -1518,7 +1533,7 @@ function scoop(px,py){
  var got=0;
  visible().forEach(function(t){
   var r=t[1],p=piles.get(t[0]);
-  if(!p||py<r.top-30||py>r.top+6)return;
+  if(!p||py<r.top-16||py>r.top+2)return;
   for(var i=0;i<p.length;i++){if(p[i]&&Math.abs(r.left+i*6+3-px)<24){got+=p[i];p[i]=0}}
  });
  return got;
@@ -1527,7 +1542,7 @@ function grab(px,py){
  if(!on)return false;
  var l=lumpAt(px,py);
  if(!l){
-  var got=scoop(px,py);if(got<3)return false;
+  var got=scoop(px,py);if(got<12)return false;
   l={x:px,y:py,r:Math.min(20,8+got*.15),v:0,a:0,on:null};lumps.push(l);
   if(lumps.length>12)lumps.shift();
  }
@@ -1546,7 +1561,7 @@ function start(){
  document.body.appendChild(cv);
  resize();pg.x=W+30;pg.target=W*.6;pg.mode="walk";pg.throws=0;pg.built=0;last=performance.now();requestAnimationFrame(frame);
 }
-function stop(){cv.remove();bits=[];balls=[];lumps=[];held=null;piles=new Map()}
+function stop(){caps.forEach(function(c){c.remove()});caps=new Map();els=[];listAge=drawAge=9;cv.remove();bits=[];balls=[];lumps=[];held=null;piles=new Map()}
 sb.addEventListener("click",function(){var n=sb.getAttribute("aria-pressed")==="true";if(n===on)return;on=n;if(on)start();else stop()});
 window.addEventListener("resize",function(){if(on)resize()});
 window.addEventListener("pointerdown",function(e){if(e.pointerType!=="touch"&&grab(e.clientX,e.clientY))e.preventDefault()});
