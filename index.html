@@ -1371,7 +1371,7 @@ var on=false,cv,x,W,H,last=0,piles=new Map(),balls=[],lumps=[],timer=0;
 var pg={x:0,mode:"walk",t:0,throws:0,built:0,dir:-1,target:0,arm:0,r:0};
 function pile(el){var p=piles.get(el);if(!p){p=[];piles.set(el,p)}return p}
 function visible(){var a=[];document.querySelectorAll(SEL).forEach(function(el){var r=el.getBoundingClientRect();if(r.width&&r.bottom>0&&r.top<H&&r.top>-5)a.push([el,r])});return a}
-function add(el,w,at,amt,rad){var p=pile(el),n=Math.ceil(w/6);for(var i=0;i<n;i++){var d=Math.abs(i*6+3-at);if(d<rad)p[i]=Math.min(16,(p[i]||0)+amt*(1-d/rad))}}
+function add(el,w,at,amt,rad){var p=pile(el),n=Math.ceil(w/6);for(var i=0;i<n;i++){var d=Math.abs(i*6+3-at);if(d<rad)p[i]=Math.min(9,(p[i]||0)+amt*.4*(1-d/rad))}}
 function circle(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
 function oval(a,b,rx,ry,c){x.fillStyle=c;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()}
 function ball(a,b,r){x.strokeStyle="#8ea8d8";x.lineWidth=1.5;circle(a,b,r,"#fff");x.stroke()}
@@ -1385,26 +1385,42 @@ function face(c,b){
  x.strokeStyle="#7a4a21";x.lineWidth=3;x.beginPath();x.moveTo(b.x-b.r*.8,b.y);x.lineTo(b.x-b.r*2,b.y-b.r*.8);x.moveTo(b.x+b.r*.8,b.y);x.lineTo(b.x+b.r*2,b.y-b.r*.8);x.stroke();
 }
 function snowball(l){ball(l.x,l.y,l.r);x.strokeStyle="#b8c9ea";x.beginPath();x.arc(l.x,l.y,l.r*.6,l.a,l.a+1.8);x.stroke()}
+var bits=[];
+function crumble(o){for(var i=0;i<26;i++)bits.push({x:o.x+(Math.random()-.5)*o.r*1.6,y:o.y+(Math.random()-.5)*o.r,vx:(Math.random()-.5)*160,vy:-Math.random()*120,r:2+Math.random()*o.r*.2,t:1.2})}
 function settle(dt){
- var order=lumps.slice().sort(function(a,b){return b.y-a.y}),done=[];
+ var order=lumps.slice().sort(function(a,b){return b.y-a.y}),done=[],dead=[];
  order.forEach(function(l){
   if(l===held)return;
-  l.x=Math.max(l.r,Math.min(W-l.r,l.x));
   var rest=H-6-l.r,on=null;
-  done.forEach(function(o){var y=o.y-o.r-l.r*.7;if(Math.abs(o.x-l.x)<o.r*.9&&y<rest&&l.y<o.y){rest=y;on=o}});
+  done.forEach(function(o){var y=o.y-o.r-l.r*.7;if(Math.abs(o.x-l.x)<(o.r+l.r)*.7&&y<rest&&l.y<o.y){rest=y;on=o}});
   l.v+=900*dt;l.y+=l.v*dt;l.on=null;
-  if(l.y>=rest){l.y=rest;l.v=0;l.on=on}
+  if(l.y>=rest){
+   l.y=rest;l.v=0;l.on=on;
+   if(on&&l.r>on.r*1.08){crumble(on);dead.push(on);l.on=null}
+   else if(on&&Math.abs(l.x-on.x)>on.r*.55){l.x+=(l.x>on.x?1:-1)*90*dt;l.a+=(l.x>on.x?3:-3)*dt;l.on=null}
+  }
+  l.x=Math.max(l.r,Math.min(W-l.r,l.x));
   done.push(l);
  });
+ if(dead.length)lumps=lumps.filter(function(l){return dead.indexOf(l)<0});
+ for(var i=bits.length-1;i>=0;i--){var b=bits[i];b.t-=dt;b.vy+=600*dt;b.x+=b.vx*dt;b.y=Math.min(H-6,b.y+b.vy*dt);if(b.y>=H-6)b.vx*=.9;if(b.t<0)bits.splice(i,1);else ball(b.x,b.y,b.r)}
 }
+function shape(c,pts){x.fillStyle=c;x.beginPath();x.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=6)x.bezierCurveTo(pts[i],pts[i+1],pts[i+2],pts[i+3],pts[i+4],pts[i+5]);x.fill()}
+function grad(x0,x1,a,b){var g=x.createLinearGradient(x0,0,x1,0);g.addColorStop(0,a);g.addColorStop(1,b);return g}
 function penguin(a,b){
- var wob=pg.mode==="walk"?Math.sin(pg.t*12)*.1:0;
- x.save();x.translate(a,b);x.rotate(wob);x.scale(pg.dir,1);
- oval(-7,-2,7,3,"#f08c00");oval(7,-2,7,3,"#f08c00");
- oval(0,-23,16,22,"#1b2440");oval(3,-19,11,16,"#fff");
- circle(2,-35,3,"#fff");circle(3,-35,1.6,"#000");
- x.fillStyle="#f08c00";x.beginPath();x.moveTo(8,-33);x.lineTo(20,-30);x.lineTo(8,-27);x.fill();
- x.translate(-10,-27);x.rotate(pg.arm>0?-2.4:.3);oval(0,9,4,12,"#1b2440");
+ var walk=pg.mode==="walk"||pg.mode==="roll",s=Math.sin(pg.t*11);
+ x.save();x.translate(a,b);x.scale(pg.dir,1);
+ oval(0,0,20,4,"rgba(20,35,80,.22)");
+ [-1,1].forEach(function(k){var f=walk?Math.max(0,s*k)*4:0;shape("#e8891a",[k*7-5,-6-f,k*7,-8-f,k*7+9,-5-f,k*7+11,-1-f,k*7+6,1-f,k*7-4,1-f,k*7-5,-6-f])});
+ x.translate(0,walk?-Math.abs(s)*1.5:0);x.rotate(walk?s*.07:Math.sin(pg.t*2)*.015);
+ shape(grad(-20,18,"#05070f","#34405f"),[-6,-4,-22,-8,-21,-30,-14,-44,-12,-60,6,-66,13,-54,17,-48,13,-44,14,-38,22,-24,20,-6,6,-4,2,-3,-2,-3,-6,-4]);
+ shape(grad(-8,18,"#cfd8e8","#fff"),[5,-45,-6,-36,-12,-20,-6,-8,0,-3,13,-4,16,-12,21,-24,15,-38,5,-45]);
+ shape("rgba(255,184,40,.85)",[5,-52,-1,-49,0,-41,8,-40,13,-41,14,-45,12,-47,9,-47,7,-49,5,-52]);
+ circle(6,-53,2.6,"#fff");circle(6.5,-53,1.9,"#0a0a0a");circle(7.2,-53.7,.6,"#fff");
+ shape("#1c1c22",[11,-55,17,-54,23,-51,26,-48,21,-48,16,-49,12,-50]);
+ shape("#f08a24",[12,-50,16,-49,21,-48,24,-48,20,-46,15,-47,12,-50]);
+ x.translate(-9,-37);x.rotate(pg.arm>0?-2.3+Math.sin(pg.t*14)*.3:.25+(walk?s*.18:0));
+ shape(grad(-7,6,"#2b3652","#070a14"),[-4,-2,-10,8,-9,20,-2,29,3,27,6,12,4,-1,2,-4,-2,-4,-4,-2]);
  x.restore();
 }
 function throwBall(){
@@ -1446,12 +1462,14 @@ function frame(now){
  var dt=Math.min((now-last)/1000,.05);last=now;
  x.clearRect(0,0,W,H);
  var v=visible();
- timer+=dt;
- while(timer>.05){timer-=.05;if(v.length){var q=v[Math.random()*v.length|0];add(q[0],q[1].width,Math.random()*q[1].width,.9,22)}}
  v.forEach(function(t){
-  var r=t[1],p=pile(t[0]),n=Math.ceil(r.width/6);
-  for(var i=0;i<n;i++){var h=p[i]||0;if(h<.5)continue;var cx=r.left+Math.min(i*6+3,r.width-3);
-   oval(cx,r.top+1.5,6,h*.75+1.5,"#9fb6e0");oval(cx,r.top,5.5,h*.75,"#fff")}
+  var r=t[1],p=pile(t[0]),n=Math.ceil(r.width/6),i,h=[];
+  for(i=0;i<n;i++)p[i]=Math.min(9,(p[i]||0)+Math.random()*dt*.8);
+  for(i=0;i<n;i++)h[i]=((p[i-1]||p[i])+2*p[i]+(i<n-1?p[i+1]||0:p[i]))/4*Math.min(1,(i+.5)/3,(n-i-.5)/3);
+  x.beginPath();x.moveTo(r.left+2,r.top+2);
+  for(i=0;i<n;i++)x.lineTo(r.left+Math.min(i*6+3,r.width-2),r.top+1-Math.max(0,h[i]));
+  x.lineTo(r.right-2,r.top+2);x.closePath();
+  x.fillStyle="#fff";x.fill();x.strokeStyle="#a9bde6";x.lineWidth=1;x.stroke();
  });
  penguinStep(dt);
  for(var i=balls.length-1;i>=0;i--){
@@ -1502,7 +1520,7 @@ function start(){
  document.body.appendChild(cv);
  resize();pg.x=W+30;pg.target=W*.6;pg.mode="walk";pg.throws=0;pg.built=0;last=performance.now();requestAnimationFrame(frame);
 }
-function stop(){cv.remove();balls=[];lumps=[];held=null;piles=new Map()}
+function stop(){cv.remove();bits=[];balls=[];lumps=[];held=null;piles=new Map()}
 sb.addEventListener("click",function(){var n=sb.getAttribute("aria-pressed")==="true";if(n===on)return;on=n;if(on)start();else stop()});
 window.addEventListener("resize",function(){if(on)resize()});
 window.addEventListener("pointerdown",function(e){if(e.pointerType!=="touch"&&grab(e.clientX,e.clientY))e.preventDefault()});
